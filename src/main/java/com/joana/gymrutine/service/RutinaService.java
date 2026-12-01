@@ -38,6 +38,7 @@ public class RutinaService {
     private static final DeviceRgb ROJO_LOGO    = new DeviceRgb(214, 40, 57);   // #D62839
     private static final DeviceRgb TEXTO        = new DeviceRgb(26, 26, 26);    // #1A1A1A
     private static final float ANCHO_PDF = 95f; // % del ancho útil de la hoja
+    private static final int MAX_DIAS = 5;
 
     @Autowired
     private RutinaRepository rutinaRepository;
@@ -89,14 +90,35 @@ public class RutinaService {
             throw new IllegalArgumentException("Debe mantener al menos un ejercicio");
         }
 
+        int diasActuales = rutina.getCantidadDias();
+        int diasNuevos = dto.getCantidadDias() != null ? dto.getCantidadDias() : diasActuales;
+
+        if (diasNuevos < diasActuales) {
+            throw new IllegalArgumentException("No se pueden quitar días de una rutina existente");
+        }
+        if (diasNuevos > MAX_DIAS) {
+            throw new IllegalArgumentException("Una rutina no puede tener más de " + MAX_DIAS + " días");
+        }
+
+        // Cada día agregado debe traer al menos un ejercicio
+        for (int d = diasActuales + 1; d <= diasNuevos; d++) {
+            final int dia = d;
+            boolean tieneEjercicios = dto.getEjercicios().stream()
+                    .anyMatch(e -> Objects.equals(e.getDia(), dia));
+            if (!tieneEjercicios) {
+                throw new IllegalArgumentException("El día " + dia + " debe tener al menos un ejercicio");
+            }
+        }
+
         rutina.setNombre(dto.getNombre());
         rutina.setDescripcion(dto.getDescripcion());
+        rutina.setCantidadDias(diasNuevos);
 
         // Reemplazo completo: se borra todo lo anterior y se recrea con lo que llega
         rutina.getRutinaEjercicios().clear();
 
         List<RutinaEjercicio> nuevos = construirRutinaEjercicios(
-                dto.getEjercicios(), rutina, rutina.getCantidadDias(), rutina.getCantidadSemanas());
+                dto.getEjercicios(), rutina, diasNuevos, rutina.getCantidadSemanas());
 
         rutina.getRutinaEjercicios().addAll(nuevos);
 

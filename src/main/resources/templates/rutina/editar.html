@@ -63,8 +63,8 @@
                                 </div>
                                 <div class="col-md-6">
                                     <label class="form-label">Cantidad de Días</label>
-                                    <input type="text" class="form-control" th:value="${rutina.cantidadDias}" disabled>
-                                    <small class="text-muted">No se puede modificar una vez creada la rutina.</small>
+                                    <input type="text" class="form-control" id="cantidadDiasVisible" th:value="${rutina.cantidadDias}" disabled>
+                                    <small class="text-muted">Se pueden agregar días (máximo 5), pero no quitarlos.</small>
                                 </div>
                             </div>
                         </div>
@@ -73,9 +73,12 @@
                         <div class="mb-4">
                             <h4 class="border-bottom pb-2">Ejercicios por Día</h4>
                             <div id="diasContainer"></div>
+                            <button type="button" class="btn btn-outline-primary" id="btnAgregarDia">+ Agregar día</button>
+                            <small class="text-muted ms-2" id="avisoMaxDias" style="display:none;">Llegaste al máximo de 5 días.</small>
                         </div>
 
                         <div id="ejerciciosHidden"></div>
+                        <input type="hidden" name="cantidadDias" id="cantidadDiasHidden" th:value="${rutina.cantidadDias}">
 
                         <div class="d-flex gap-2">
                             <button type="submit" class="btn btn-success">Guardar Cambios</button>
@@ -202,7 +205,9 @@
 <script src="https://cdn.jsdelivr.net/npm/sortablejs@1.15.2/Sortable.min.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/js/bootstrap.bundle.min.js"></script>
 <script th:inline="javascript">
-    const CANTIDAD_DIAS = /*[[${rutina.cantidadDias}]]*/ 1;
+    const MAX_DIAS = 5;
+    let cantidadDias = /*[[${rutina.cantidadDias}]]*/ 1;
+    const DIAS_ORIGINALES = cantidadDias;
     const CANTIDAD_SEMANAS = /*[[${rutina.cantidadSemanas}]]*/ 1;
 
     // Precargado desde el controller con lo que la rutina ya tenía
@@ -212,43 +217,72 @@
     }
 
     document.addEventListener('DOMContentLoaded', function () {
-        generarDiasFijos();
+    generarDiasFijos();
+    document.getElementById('btnAgregarDia').addEventListener('click', agregarDia);
     });
 
-    function generarDiasFijos() {
-        const container = document.getElementById('diasContainer');
-        container.innerHTML = '';
-        const template = document.getElementById('diaTemplate');
+   function generarDiasFijos() {
+    document.getElementById('diasContainer').innerHTML = '';
 
-        for (let dia = 1; dia <= CANTIDAD_DIAS; dia++) {
-            const clone = template.content.cloneNode(true);
-            const diaBlock = clone.querySelector('.dia-block');
-            diaBlock.dataset.dia = dia;
-            diaBlock.dataset.editingIndex = '';
-            diaBlock.querySelector('.dia-titulo').textContent = 'Día ' + dia;
-
-            diaBlock.querySelector('.btn-buscar-ejercicios').addEventListener('click', function () {
-                buscarEjercicios(diaBlock);
-            });
-            diaBlock.querySelector('.btn-cargar-progresion').addEventListener('click', function () {
-                cargarProgresion(diaBlock, null);
-            });
-            diaBlock.querySelector('.btn-agregar-ejercicio').addEventListener('click', function () {
-                agregarEjercicioADia(diaBlock);
-            });
-            diaBlock.querySelector('.btn-cancelar-edicion').addEventListener('click', function () {
-                cancelarEdicion(diaBlock);
-            });
-
-            container.appendChild(diaBlock);
-            activarOrdenamiento(diaBlock, dia);
-        }
-
-        // Con los días ya armados, mostrar lo que ya estaba cargado
-        document.querySelectorAll('.dia-block').forEach(function (diaBlock) {
-            actualizarTablaResumen(diaBlock, parseInt(diaBlock.dataset.dia));
-        });
+    for (let dia = 1; dia <= cantidadDias; dia++) {
+        crearBloqueDia(dia);
     }
+
+    // Con los días ya armados, mostrar lo que ya estaba cargado
+    document.querySelectorAll('.dia-block').forEach(function (diaBlock) {
+        actualizarTablaResumen(diaBlock, parseInt(diaBlock.dataset.dia));
+    });
+
+    actualizarBotonAgregarDia();
+}
+
+function crearBloqueDia(dia) {
+    const container = document.getElementById('diasContainer');
+    const template = document.getElementById('diaTemplate');
+
+    const clone = template.content.cloneNode(true);
+    const diaBlock = clone.querySelector('.dia-block');
+    diaBlock.dataset.dia = dia;
+    diaBlock.dataset.editingIndex = '';
+    diaBlock.querySelector('.dia-titulo').textContent = 'Día ' + dia;
+
+    diaBlock.querySelector('.btn-buscar-ejercicios').addEventListener('click', function () {
+        buscarEjercicios(diaBlock);
+    });
+    diaBlock.querySelector('.btn-cargar-progresion').addEventListener('click', function () {
+        cargarProgresion(diaBlock, null);
+    });
+    diaBlock.querySelector('.btn-agregar-ejercicio').addEventListener('click', function () {
+        agregarEjercicioADia(diaBlock);
+    });
+    diaBlock.querySelector('.btn-cancelar-edicion').addEventListener('click', function () {
+        cancelarEdicion(diaBlock);
+    });
+
+    container.appendChild(diaBlock);
+    activarOrdenamiento(diaBlock, dia);
+    return diaBlock;
+}
+
+function agregarDia() {
+    if (cantidadDias >= MAX_DIAS) {
+        return;
+    }
+    cantidadDias++;
+    const nuevo = crearBloqueDia(cantidadDias);
+
+    document.getElementById('cantidadDiasVisible').value = cantidadDias;
+    document.getElementById('cantidadDiasHidden').value = cantidadDias;
+    actualizarBotonAgregarDia();
+
+    nuevo.scrollIntoView({ behavior: 'smooth', block: 'start' });
+}
+
+function actualizarBotonAgregarDia() {
+    const llegoAlMaximo = cantidadDias >= MAX_DIAS;
+    document.getElementById('btnAgregarDia').style.display = llegoAlMaximo ? 'none' : 'inline-block';
+    document.getElementById('avisoMaxDias').style.display = llegoAlMaximo ? 'inline' : 'none';
+}
 
     function buscarEjercicios(diaBlock) {
         const params = new URLSearchParams();
@@ -498,13 +532,23 @@
     }
 
     document.getElementById('rutinaForm').addEventListener('submit', function (e) {
-        if (ejerciciosSeleccionados.length === 0) {
+    if (ejerciciosSeleccionados.length === 0) {
+        e.preventDefault();
+        alert('Debe quedar al menos un ejercicio cargado');
+        return;
+    }
+
+    for (let dia = DIAS_ORIGINALES + 1; dia <= cantidadDias; dia++) {
+        const tieneEjercicios = ejerciciosSeleccionados.some(function (ej) { return ej.dia === dia; });
+        if (!tieneEjercicios) {
             e.preventDefault();
-            alert('Debe quedar al menos un ejercicio cargado');
+            alert('El día ' + dia + ' no tiene ejercicios. Cargale al menos uno o recargá la página.');
             return;
         }
-        construirInputsOcultos();
-    });
+    }
+
+    construirInputsOcultos();
+});
 
     function activarOrdenamiento(diaBlock, dia) {
         const tbody = diaBlock.querySelector('.tabla-resumen-dia tbody');

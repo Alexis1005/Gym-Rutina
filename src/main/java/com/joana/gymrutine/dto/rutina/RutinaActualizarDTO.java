@@ -23,4 +23,6 @@ public class RutinaActualizarDTO {
     @NotEmpty(message = "Debe mantener al menos un ejercicio")
     @Valid
     private List<RutinaEjercicioDTO> ejercicios;
+
+    private Integer cantidadDias;
 }
